@@ -142,7 +142,10 @@ int main(int argc, char** argv) {
     std::printf("Pinned host memory: %s\n", opt.use_pinned ? "yes" : "no");
 
     const size_t elems_per_batch = static_cast<size_t>(opt.batch_size) * fft_size;
-    const size_t input_bytes = elems_per_batch * (opt.input_bits == 8 ? sizeof(int8_t) : opt.input_bits == 16 ? sizeof(int16_t) : sizeof(float));
+    const int sample_bytes = (opt.input_bits == 8) ? static_cast<int>(sizeof(int8_t))
+                          : (opt.input_bits == 16) ? static_cast<int>(sizeof(int16_t))
+                          : static_cast<int>(sizeof(float));
+    const size_t input_bytes = elems_per_batch * static_cast<size_t>(sample_bytes);
 
     // Host buffers
     void* h_input = nullptr;
@@ -247,13 +250,17 @@ int main(int argc, char** argv) {
 
     CHECK_CUDA(cudaStreamSynchronize(stream));
 
+    const double samples_total = static_cast<double>(opt.total_ffts) * fft_size;
     const double total_time_s = (total_copy_ms + total_compute_ms) / 1000.0;
-    const double throughput_msps = (static_cast<double>(opt.total_ffts) * fft_size) / (total_time_s * 1e6);
+    const double copy_time_s = total_copy_ms / 1000.0;
+    const double throughput_msps = samples_total / (total_time_s * 1e6);
+    const double memory_throughput_msps = (copy_time_s > 0.0) ? (samples_total / (copy_time_s * 1e6)) : 0.0;
 
     std::printf("\nResults:\n");
     std::printf("  Total copy time:   %.3f ms\n", total_copy_ms);
     std::printf("  Total compute time: %.3f ms (includes input convert, FFT, and optional output convert)\n", total_compute_ms);
     std::printf("  Overall time:      %.3f ms\n", total_copy_ms + total_compute_ms);
+    std::printf("  Memory throughput: %.2f Msamples/s (ignoring compute time)\n", memory_throughput_msps);
     std::printf("  Throughput:        %.2f Msamples/s\n", throughput_msps);
 
     // Cleanup

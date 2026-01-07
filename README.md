@@ -52,9 +52,19 @@ Measure small 8-bit inputs with 16-bit output conversion:
 ## Files
 - [main.cu](main.cu): benchmark implementation
 - [Makefile](Makefile): build rules
+- [fft_sweep.py](fft_sweep.py): helper to sweep p, collect TSV results, and plot throughput
 
 ## Notes
 - Output down-conversion stores only the real component; adjust as needed for your downstream format.
 - Copy time uses host-to-device transfers; compute time includes device-side conversions plus cuFFT.
 - For maximum PCIe bandwidth, keep `--pinned` (default) and choose larger batches.
 - Throughput is reported as `total_samples / total_time`; one FFT of size N counts as N samples.
+
+## Python sweep helper
+- Requirements: Python 3 and `matplotlib` (`pip install matplotlib`).
+- What it runs by default: p = 10..22 with `-i 16`, `-n 2^(36-p)`, and `-b 2^(28-p)` so that batch sizes shrink with larger FFTs while keeping `n` a multiple of `b`.
+- Run and plot: `python fft_sweep.py --binary ./fft_benchmark --output fft_results.tsv --plot-file fft_results.pdf`
+- Plot-only from saved data: `python fft_sweep.py --plot-only --output fft_results.tsv --plot-file fft_results.pdf`
+- Outputs:
+	- Data TSV: `fft_results.tsv` (columns: p, memory_msps, total_msps, n)
+	- Plot: `fft_results.pdf` (or custom path via `--plot-file`)
